@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Admin Futsal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #0f172a;
+            color: #e2e8f0;
+            display: flex;
+            min-height: 100vh;
+        }
+        #sidebar {
+            width: 280px;
+            background-color: #1a202c;
+            padding: 2.5rem;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+        }
+        #main-content {
+            flex-grow: 1;
+            padding: 2.5rem;
+        }
+        .container {
+            max-width: none;
+            margin: 0;
+            padding: 0;
+            background-color: transparent;
+            box-shadow: none;
+        }
+        .card {
+            background-color: #1a202c;
+            border-radius: 0.75rem;
+            padding: 2rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.75rem 1.5rem;
+            border-radius: 9999px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        .btn-primary {
+            background-color: #10b981;
+            color: white;
+            box-shadow: 0 4px 6px rgba(16, 185, 129, 0.25);
+        }
+        .btn-primary:hover {
+            background-color: #059669;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 10px rgba(16, 185, 129, 0.4);
+        }
+        .btn-danger {
+            background-color: #dc2626;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+        }
+        .btn-danger:hover {
+            background-color: #b91c1c;
+        }
+        .btn-secondary {
+            background-color: #475569;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+        }
+        .btn-secondary:hover {
+            background-color: #334155;
+        }
+        .btn-outline {
+            background-color: transparent;
+            border: 1px solid #475569;
+            color: #e2e8f0;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+        }
+        .btn-outline:hover {
+            background-color: #475569;
+        }
+        .input-field {
+            background-color: #0f172a;
+            border: 1px solid #334155;
+            color: #e2e8f0;
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            transition: border-color 0.2s;
+        }
+        .input-field:focus {
+            outline: none;
+            border-color: #10b981;
+        }
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+        th, td {
+            padding: 1.25rem;
+            text-align: left;
+            border-bottom: 1px solid #334155;
+        }
+        thead th {
+            background-color: #334155;
+            color: #e2e8f0;
+            font-weight: 600;
+        }
+        tbody tr {
+            background-color: #1a202c;
+        }
+        tbody tr:hover {
+            background-color: #2d3748;
+        }
+        .no-data {
+            text-align: center;
+            padding: 2rem;
+            color: #6b7280;
+            font-style: italic;
+        }
+        .nav-item {
+            display: flex;
+            align-items: center;
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            color: #9ca3af;
+            font-weight: 500;
+            transition: background-color 0.2s, color 0.2s;
+        }
+        .nav-item:hover {
+            background-color: #334155;
+            color: #e2e8f0;
+        }
+        .nav-item.active {
+            background-color: #10b981;
+            color: white;
+        }
+        .pagination-btn {
+            padding: 0.5rem 1rem;
+            margin: 0 0.25rem;
+            border-radius: 0.5rem;
+            font-weight: 500;
+            background-color: #334155;
+            color: #e2e8f0;
+        }
+        .pagination-btn.active {
+            background-color: #10b981;
+            color: white;
+        }
+    </style>
+</head>
+<body class="p-0">
+    <script>
+        const FIELDS_KEY = 'futsalFields';
+        const BOOKINGS_KEY = 'futsalBookings';
+        const FIELDS_PER_PAGE = 4;
+        let currentPage = 1;
+        let timerInterval;
+
+        // --- Fungsi Helper localStorage ---
+        function getFields() {
+            try {
+                const data = localStorage.getItem(FIELDS_KEY);
+                return data ? JSON.parse(data) : [];
+            } catch (e) {
+                console.error("Gagal memuat data lapangan:", e);
+                return [];
+            }
+        }
+
+        function saveFields(fields) {
+            localStorage.setItem(FIELDS_KEY, JSON.stringify(fields));
+            renderFields();
+        }
+
+        function getBookings() {
+            try {
+                const data = localStorage.getItem(BOOKINGS_KEY);
+                return data ? JSON.parse(data) : [];
+            } catch (e) {
+                console.error("Gagal memuat data pemesanan:", e);
+                return [];
+            }
+        }
+
+        function saveBookings(bookings) {
+            localStorage.setItem(BOOKINGS_KEY, JSON.stringify(bookings));
+            renderBookings();
+        }
+
+        // --- Fungsi Render UI ---
+        function formatRupiah(number) {
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(number);
+        }
+
+        function generateTimeOptions() {
+            const selectStartTime = document.getElementById('startTime');
+            const selectEndTime = document.getElementById('endTime');
+            
+            if (selectStartTime && selectEndTime) {
+                selectStartTime.innerHTML = '<option value="">Jam Mulai</option>';
+                selectEndTime.innerHTML = '<option value="">Jam Selesai</option>';
+
+                for (let i = 7; i <= 22; i++) {
+                    const time = `${String(i).padStart(2, '0')}:00`;
+                    const optionStart = document.createElement('option');
+                    optionStart.value = time;
+                    optionStart.textContent = time;
+                    selectStartTime.appendChild(optionStart);
+
+                    const optionEnd = document.createElement('option');
+                    optionEnd.value = time;
+                    optionEnd.textContent = time;
+                    selectEndTime.appendChild(optionEnd);
+                }
+            }
+        }
+
+        function renderFields() {
+            const fields = getFields();
+            const fieldList = document.getElementById('field-list');
+            const noFieldsMessage = document.getElementById('no-fields-message');
+            const fieldNameSelect = document.getElementById('fieldNameSelect');
+            const fieldPagination = document.getElementById('field-pagination');
+            
+            if (fieldList) fieldList.innerHTML = '';
+            if (fieldNameSelect) fieldNameSelect.innerHTML = '<option value="">Pilih Lapangan</option>';
+            if (fieldPagination) fieldPagination.innerHTML = '';
+
+            if (fields.length === 0) {
+                if (noFieldsMessage) noFieldsMessage.classList.remove('hidden');
+            } else {
+                if (noFieldsMessage) noFieldsMessage.classList.add('hidden');
+                
+                const startIndex = (currentPage - 1) * FIELDS_PER_PAGE;
+                const endIndex = startIndex + FIELDS_PER_PAGE;
+                const fieldsToRender = fields.slice(startIndex, endIndex);
+
+                fieldsToRender.forEach(field => {
+                    if (fieldList) {
+                        const li = document.createElement('li');
+                        li.className = 'flex justify-between items-center bg-gray-700 p-4 rounded-lg shadow-md';
+                        li.innerHTML = `
+                            <span class="flex items-center text-gray-200">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-3 text-green-400" viewBox="0 0 20 20" fill="currentColor">
+                                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 100 2h6a1 1 0 100-2H7z" clip-rule="evenodd" />
+                                </svg>
+                                ${field.name} (${formatRupiah(field.price)})
+                            </span>
+                            <button onclick="deleteField('${field.id}')" class="btn-danger">Hapus</button>
+                        `;
+                        fieldList.appendChild(li);
+                    }
+                });
+
+                fields.forEach(field => {
+                    if (fieldNameSelect) {
+                        const option = document.createElement('option');
+                        option.value = field.id;
+                        option.textContent = field.name;
+                        option.dataset.price = field.price; // Menyimpan harga di dataset
+                        fieldNameSelect.appendChild(option);
+                    }
+                });
+                
+                renderPaginationButtons(fields.length);
+            }
+
+            const totalFieldsCount = document.getElementById('totalFieldsCount');
+            if (totalFieldsCount) totalFieldsCount.textContent = fields.length;
+        }
+
+        function renderPaginationButtons(totalFields) {
+            const fieldPagination = document.getElementById('field-pagination');
+            if (!fieldPagination) return;
+            
+            const totalPages = Math.ceil(totalFields / FIELDS_PER_PAGE);
+            fieldPagination.innerHTML = '';
+
+            if (totalPages > 1) {
+                for (let i = 1; i <= totalPages; i++) {
+                    const button = document.createElement('button');
+                    button.textContent = i;
+                    button.className = `pagination-btn ${i === currentPage ? 'active' : ''}`;
+                    button.onclick = () => setPage(i);
+                    fieldPagination.appendChild(button);
+                }
+            }
+        }
+
+        function setPage(page) {
+            currentPage = page;
+            renderFields();
+        }
+        
+        function renderBookings() {
+            const bookings = getBookings();
+            const bookingsTableBody = document.getElementById('bookings-table-body');
+            const noBookingsMessage = document.getElementById('no-bookings-message');
+            
+            if (bookingsTableBody) bookingsTableBody.innerHTML = '';
+
+            if (bookings.length === 0) {
+                if (noBookingsMessage) noBookingsMessage.classList.remove('hidden');
+            } else {
+                if (noBookingsMessage) noBookingsMessage.classList.add('hidden');
+                bookings.forEach(booking => {
+                    if (bookingsTableBody) {
+                        const row = document.createElement('tr');
+                        const statusColor = booking.paymentStatus === 'Lunas' ? 'text-green-400' : 'text-red-400';
+                        const paymentMethodDisplay = booking.paymentMethod ? `(${booking.paymentMethod})` : '';
+
+                        row.innerHTML = `
+                            <td class="text-green-400 font-medium">${booking.fieldName}</td>
+                            <td>${booking.date}</td>
+                            <td>${booking.startTime} - ${booking.endTime}</td>
+                            <td>${booking.renterName}</td>
+                            <td>${formatRupiah(booking.price)}</td>
+                            <td><span class="${statusColor}">${booking.paymentStatus}</span> ${paymentMethodDisplay}</td>
+                            <td class="countdown" data-start-time="${booking.startEpoch}" data-end-time="${booking.endEpoch}"></td>
+                            <td class="flex flex-col space-y-2">
+                                <button onclick="openPaymentModal('${booking.id}')" class="btn-outline">Ubah Status</button>
+                                <button onclick="deleteBooking('${booking.id}')" class="btn btn-secondary">Selesai</button>
+                            </td>
+                        `;
+                        bookingsTableBody.appendChild(row);
+                    }
+                });
+            }
+            
+            updateBookingMetrics(bookings);
+        }
+        
+        function updateBookingMetrics(bookings) {
+            const now = new Date();
+            const todayBookingsCount = bookings.filter(b => b.date === now.toISOString().slice(0, 10)).length;
+            const activeBookingsCount = bookings.filter(b => now.getTime() >= b.startEpoch && now.getTime() <= b.endEpoch).length;
+            
+            const todayBookingsCountEl = document.getElementById('todayBookingsCount');
+            if (todayBookingsCountEl) todayBookingsCountEl.textContent = todayBookingsCount;
+
+            const activeBookingsCountEl = document.getElementById('activeBookingsCount');
+            if (activeBookingsCountEl) activeBookingsCountEl.textContent = activeBookingsCount;
+
+            const totalFieldsCount = parseInt(document.getElementById('totalFieldsCount')?.textContent || '0', 10);
+            const availableFieldsCount = totalFieldsCount - activeBookingsCount;
+            const availableFieldsCountEl = document.getElementById('availableFieldsCount');
+            if (availableFieldsCountEl) availableFieldsCountEl.textContent = availableFieldsCount >= 0 ? availableFieldsCount : 0;
+            
+            startCountdown();
+        }
+
+        function startCountdown() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+            }
+            
+            timerInterval = setInterval(() => {
+                const now = new Date().getTime();
+                const countdownElements = document.querySelectorAll('.countdown');
+                
+                countdownElements.forEach(el => {
+                    const startTime = parseInt(el.dataset.startTime);
+                    const endTime = parseInt(el.dataset.endTime);
+                    let distance = 0;
+
+                    if (now < startTime) {
+                        distance = startTime - now;
+                        const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                        const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+                        el.textContent = `Mulai dalam: ${minutes}m ${seconds}d`;
+                        el.style.color = '#fff';
+                    } else if (now >= startTime && now <= endTime) {
+                        distance = endTime - now;
+                        const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                        const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+                        el.textContent = `Sisa: ${minutes}m ${seconds}d`;
+                        el.style.color = (minutes < 10) ? '#ffcc00' : '#e2e8f0';
+                    } else {
+                        el.textContent = "Waktu Habis";
+                        el.style.color = '#ef4444';
+                        el.closest('tr').style.opacity = '0.5';
+                    }
+                });
+            }, 1000);
+        }
+
+        // --- Fungsi untuk Manajemen Lapangan ---
+        function addField() {
+            const newFieldNameInput = document.getElementById('newFieldName');
+            const newFieldPriceInput = document.getElementById('newFieldPrice');
+            const newFieldName = newFieldNameInput.value.trim();
+            const newFieldPrice = Number(newFieldPriceInput.value);
+
+            if (!newFieldName || isNaN(newFieldPrice) || newFieldPrice <= 0) {
+                alertUser("Nama lapangan atau harga tidak valid.");
+                return;
+            }
+            
+            const fields = getFields();
+            const isDuplicate = fields.some(field => field.name.toLowerCase() === newFieldName.toLowerCase());
+            if (isDuplicate) {
+                alertUser("Nama lapangan sudah ada. Silakan gunakan nama lain.");
+                return;
+            }
+            
+            const newField = { 
+                id: crypto.randomUUID(), 
+                name: newFieldName,
+                price: newFieldPrice
+            };
+            fields.push(newField);
+            saveFields(fields);
+            
+            newFieldNameInput.value = '';
+            newFieldPriceInput.value = '';
+            alertUser("Lapangan berhasil ditambahkan!");
+        }
+        
+        function deleteField(fieldId) {
+            const bookings = getBookings();
+            const hasBooking = bookings.some(booking => booking.fieldId === fieldId && new Date().getTime() <= booking.endEpoch);
+            
+            if (hasBooking) {
+                alertUser("Tidak dapat menghapus lapangan karena masih ada pemesanan yang aktif atau akan datang.");
+                return;
+            }
+            
+            if (!confirm('Apakah Anda yakin ingin menghapus lapangan ini?')) {
+                return;
+            }
+
+            let fields = getFields();
+            fields = fields.filter(field => field.id !== fieldId);
+            saveFields(fields);
+            alertUser("Lapangan berhasil dihapus!");
+        }
+
+        // --- Fungsi untuk Manajemen Pemesanan ---
+        function showPriceOnBookingForm() {
+            const fieldNameSelect = document.getElementById('fieldNameSelect');
+            const selectedFieldPrice = document.getElementById('selectedFieldPrice');
+            
+            const selectedOption = fieldNameSelect.options[fieldNameSelect.selectedIndex];
+            const price = selectedOption ? selectedOption.dataset.price : null;
+
+            if (price) {
+                selectedFieldPrice.textContent = `Harga: ${formatRupiah(price)} per jam`;
+            } else {
+                selectedFieldPrice.textContent = 'Harga: -';
+            }
+        }
+        
+        function addBooking() {
+            const fieldNameSelect = document.getElementById('fieldNameSelect');
+            const bookingDate = document.getElementById('bookingDate').value;
+            const startTime = document.getElementById('startTime').value;
+            const endTime = document.getElementById('endTime').value;
+            const renterName = document.getElementById('renterName').value;
+
+            const selectedFieldId = fieldNameSelect.value;
+            const fields = getFields();
+            const selectedField = fields.find(field => field.id === selectedFieldId);
+
+            if (!selectedField || !bookingDate || !startTime || !endTime || !renterName) {
+                alertUser("Silakan lengkapi semua data!");
+                return;
+            }
+
+            const startDateTime = new Date(`${bookingDate}T${startTime}:00`);
+            const endDateTime = new Date(`${bookingDate}T${endTime}:00`);
+
+            if (startDateTime.getTime() >= endDateTime.getTime()) {
+                alertUser("Jam selesai harus lebih lambat dari jam mulai.");
+                return;
+            }
+
+            // Validasi tanggal: tidak bisa memesan di masa lalu
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const bookingDateObj = new Date(bookingDate);
+            if (bookingDateObj.getTime() < today.getTime()) {
+                 alertUser("Tidak bisa memesan di masa lalu.");
+                 return;
+            }
+
+            const durationHours = (endDateTime.getTime() - startDateTime.getTime()) / (1000 * 60 * 60);
+            const bookingPrice = selectedField.price * durationHours;
+
+            const bookings = getBookings();
+            const isOverlap = bookings.some(booking => {
+                if (booking.fieldId !== selectedFieldId || booking.date !== bookingDate) {
+                    return false;
+                }
+                const existingStart = booking.startEpoch;
+                const existingEnd = booking.endEpoch;
+                const newStart = startDateTime.getTime();
+                const newEnd = endDateTime.getTime();
+                
+                return (newStart < existingEnd && newEnd > existingStart);
+            });
+
+            if (isOverlap) {
+                alertUser("Jadwal sudah terisi untuk lapangan ini. Silakan pilih waktu atau lapangan lain.");
+                return;
+            }
+            
+            const newBooking = {
+                id: crypto.randomUUID(),
+                fieldId: selectedField.id,
+                fieldName: selectedField.name,
+                date: bookingDate,
+                startTime,
+                endTime,
+                renterName,
+                price: bookingPrice,
+                paymentStatus: 'Belum Lunas',
+                paymentMethod: '',
+                startEpoch: startDateTime.getTime(),
+                endEpoch: endDateTime.getTime(),
+            };
+            
+            bookings.push(newBooking);
+            saveBookings(bookings);
+            
+            fieldNameSelect.value = '';
+            document.getElementById('bookingDate').value = '';
+            document.getElementById('startTime').value = '';
+            document.getElementById('endTime').value = '';
+            document.getElementById('renterName').value = '';
+            showPriceOnBookingForm();
+            alertUser("Pemesanan berhasil ditambahkan!");
+        }
+
+        function deleteBooking(bookingId) {
+            let bookings = getBookings();
+            const booking = bookings.find(b => b.id === bookingId);
+            if (!booking) {
+                alertUser("Pemesanan tidak ditemukan.");
+                return;
+            }
+            
+            if (booking.paymentStatus !== 'Lunas') {
+                alertUser("Tidak dapat menyelesaikan pemesanan yang belum lunas.");
+                return;
+            }
+            
+            if (!confirm('Apakah Anda yakin ingin menyelesaikan pemesanan ini?')) {
+                return;
+            }
+
+            bookings = bookings.filter(b => b.id !== bookingId);
+            saveBookings(bookings);
+            alertUser("Pemesanan berhasil diselesaikan!");
+        }
+
+        // --- Fungsi Modal Pembayaran ---
+        function openPaymentModal(bookingId) {
+            const bookings = getBookings();
+            const booking = bookings.find(b => b.id === bookingId);
+            if (!booking) {
+                alertUser("Pemesanan tidak ditemukan.");
+                return;
+            }
+
+            if (booking.paymentStatus === 'Lunas') {
+                alertUser("Pemesanan ini sudah lunas.");
+                return;
+            }
+
+            const modal = document.getElementById('paymentModal');
+            const bookingDetails = document.getElementById('paymentBookingDetails');
+            const paymentRadios = document.querySelectorAll('input[name="paymentMethod"]');
+            
+            bookingDetails.innerHTML = `
+                <p>Lapangan: <strong>${booking.fieldName}</strong></p>
+                <p>Penyewa: <strong>${booking.renterName}</strong></p>
+                <p>Harga: <strong>${formatRupiah(booking.price)}</strong></p>
+                <p>Status Saat Ini: <strong>${booking.paymentStatus}</strong></p>
+            `;
+
+            paymentRadios.forEach(radio => radio.checked = false);
+            
+            const saveBtn = document.getElementById('savePaymentBtn');
+            saveBtn.onclick = () => savePaymentStatus(bookingId);
+
+            modal.classList.remove('hidden');
+        }
+
+        function savePaymentStatus(bookingId) {
+            const paymentMethod = document.querySelector('input[name="paymentMethod"]:checked')?.value;
+            
+            if (!paymentMethod) {
+                alertUser("Pilih metode pembayaran terlebih dahulu.");
+                return;
+            }
+
+            let bookings = getBookings();
+            const bookingIndex = bookings.findIndex(b => b.id === bookingId);
+            
+            if (bookingIndex !== -1) {
+                bookings[bookingIndex].paymentStatus = 'Lunas';
+                bookings[bookingIndex].paymentMethod = paymentMethod;
+                saveBookings(bookings);
+                closePaymentModal();
+                alertUser(`Status pembayaran berhasil diperbarui menjadi Lunas (${paymentMethod})!`);
+            }
+        }
+
+        function closePaymentModal() {
+            const modal = document.getElementById('paymentModal');
+            modal.classList.add('hidden');
+        }
+        
+        // --- Fungsi Modal Kustom ---
+        function alertUser(message) {
+            const modal = document.getElementById('alertModal');
+            const messageElement = document.getElementById('alertMessage');
+            if (modal && messageElement) {
+                messageElement.textContent = message;
+                modal.classList.remove('hidden');
+            }
+        }
+
+        function closeAlert() {
+            const modal = document.getElementById('alertModal');
+            if (modal) {
+                modal.classList.add('hidden');
+            }
+        }
+
+        // Ekspos fungsi ke lingkup global agar bisa diakses dari HTML
+        window.addField = addField;
+        window.deleteField = deleteField;
+        window.addBooking = addBooking;
+        window.deleteBooking = deleteBooking;
+        window.closeAlert = closeAlert;
+        window.showPriceOnBookingForm = showPriceOnBookingForm;
+        window.openPaymentModal = openPaymentModal;
+        window.savePaymentStatus = savePaymentStatus;
+        window.closePaymentModal = closePaymentModal;
+        window.setPage = setPage;
+
+        // Memuat data saat DOM dimuat
+        document.addEventListener('DOMContentLoaded', () => {
+            generateTimeOptions();
+            renderFields();
+            renderBookings();
+        });
+    </script>
+
+    <aside id="sidebar">
+        <div class="flex items-center mb-12">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-green-500 mr-3" viewBox="0 0 20 20" fill="currentColor">
+              <path fill-rule="evenodd" d="M3.172 1.956A.75.75 0 014 2.5v15a.75.75 0 01-1.28.53L1.5 16.208V3.792L2.72 2.47A.75.75 0 013.172 1.956zM8 2.5a.5.5 0 01.5.5v15a.5.5 0 01-1 0V3a.5.5 0 01.5-.5zM12 2.5a.5.5 0 01.5.5v15a.5.5 0 01-1 0V3a.5.5 0 01.5-.5zM16 2.5a.5.5 0 01.5.5v15a.5.5 0 01-1 0V3a.5.5 0 01.5-.5z" clip-rule="evenodd" />
+            </svg>
+            <h2 class="text-2xl font-bold text-white tracking-wide">Futsal Admin</h2>
+        </div>
+        <nav class="flex-grow space-y-3">
+            <a href="#dashboard" class="nav-item active">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-3" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z" />
+                </svg>
+                Dashboard Manajemen Lapangan Futsal
+            </a>
+            <a href="#manajemen" class="nav-item">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-3" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zm0 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V8zm0 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1v-2z" clip-rule="evenodd" />
+                </svg>
+                Manajemen Lapangan
+            </a>
+            <a href="#pemesanan" class="nav-item">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-3" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M8 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-3V3a1 1 0 10-2 0v1H8V3a1 1 0 00-1-1zM4 9h12v11a1 1 0 01-1 1H5a1 1 0 01-1-1V9z" />
+                </svg>
+                Pemesanan
+            </a>
+        </nav>
+    </aside>
+
+    <div id="main-content">
+        <header class="flex flex-col md:flex-row justify-between items-center mb-8">
+            <h1 class="text-3xl font-bold text-white mb-4 md:mb-0">Dashboard Manajemen Lapangan Futsal</h1>
+            <button onclick="document.getElementById('addBookingSection').scrollIntoView({ behavior: 'smooth' });" class="btn btn-primary">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clip-rule="evenodd" />
+                </svg>
+                Tambah Pemesanan Baru
+            </button>
+        </header>
+        <p class="text-sm text-gray-500 mb-6">Aplikasi ini menggunakan penyimpanan lokal browser.</p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+            <div class="card flex flex-col items-start">
+                <div class="flex justify-between w-full">
+                    <p class="text-sm text-gray-400">Total Lapangan</p>
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                </div>
+                <div class="mt-4">
+                    <span class="text-3xl font-bold text-white" id="totalFieldsCount">0</span>
+                </div>
+            </div>
+            <div class="card flex flex-col items-start">
+                <div class="flex justify-between w-full">
+                    <p class="text-sm text-gray-400">Pemesanan Hari Ini</p>
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M15 12h.01" />
+                    </svg>
+                </div>
+                <div class="mt-4">
+                    <span class="text-3xl font-bold text-white" id="todayBookingsCount">0</span>
+                </div>
+            </div>
+            <div class="card flex flex-col items-start">
+                <div class="flex justify-between w-full">
+                    <p class="text-sm text-gray-400">Lapangan Tersedia</p>
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                    </svg>
+                </div>
+                <div class="mt-4">
+                    <span class="text-3xl font-bold text-white" id="availableFieldsCount">0</span>
+                </div>
+            </div>
+            <div class="card flex flex-col items-start">
+                <div class="flex justify-between w-full">
+                    <p class="text-sm text-gray-400">Pemesanan Aktif</p>
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <div class="mt-4">
+                    <span class="text-3xl font-bold text-white" id="activeBookingsCount">0</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-10" id="manajemen">
+            <h2 class="text-2xl font-semibold mb-6 text-white text-center">Manajemen Lapangan</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-gray-800 p-6 rounded-lg">
+                    <h3 class="text-xl font-semibold mb-4 text-white flex items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2 text-green-400" viewBox="0 0 20 20" fill="currentColor">
+                          <path fill-rule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clip-rule="evenodd" />
+                        </svg>
+                        Tambah Lapangan
+                    </h3>
+                    <div class="space-y-4">
+                        <input type="text" id="newFieldName" placeholder="Nama Lapangan" class="input-field w-full">
+                        <input type="number" id="newFieldPrice" placeholder="Harga per jam (Rp)" class="input-field w-full" min="0">
+                        <button onclick="addField()" class="btn btn-primary w-full">Tambah Lapangan</button>
+                    </div>
+                </div>
+                <div class="bg-gray-800 p-6 rounded-lg">
+                    <h3 class="text-xl font-semibold mb-4 text-white flex items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2 text-green-400" viewBox="0 0 20 20" fill="currentColor">
+                          <path d="M7 3a1 1 0 000 2h6a1 1 0 100-2H7zM4 7a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1zM6 11a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zM5 15a1 1 0 011-1h8a1 1 0 110 2H6a1 1 0 01-1-1z" />
+                        </svg>
+                        Daftar Lapangan
+                    </h3>
+                    <ul id="field-list" class="space-y-3">
+                        </ul>
+                    <p id="no-fields-message" class="no-data hidden">Belum ada lapangan yang terdaftar.</p>
+                    <div id="field-pagination" class="mt-4 flex justify-center">
+                        </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-10" id="addBookingSection">
+            <h2 class="text-2xl font-semibold mb-6 text-white text-center">Tambah Pemesanan Baru</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div>
+                    <label for="fieldNameSelect" class="block text-sm font-medium text-gray-400">Lapangan</label>
+                    <select id="fieldNameSelect" class="input-field w-full" onchange="showPriceOnBookingForm()">
+                        <option value="">Pilih Lapangan</option>
+                        </select>
+                </div>
+                <div>
+                    <label for="bookingDate" class="block text-sm font-medium text-gray-400">Tanggal</label>
+                    <input type="date" id="bookingDate" class="input-field w-full" required>
+                </div>
+                <div>
+                    <label for="startTime" class="block text-sm font-medium text-gray-400">Jam Mulai</label>
+                    <select id="startTime" class="input-field w-full" required>
+                        <option value="">Jam Mulai</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="endTime" class="block text-sm font-medium text-gray-400">Jam Selesai</label>
+                    <select id="endTime" class="input-field w-full" required>
+                        <option value="">Jam Selesai</option>
+                    </select>
+                </div>
+                <div class="lg:col-span-2">
+                    <label for="renterName" class="block text-sm font-medium text-gray-400">Nama Penyewa</label>
+                    <input type="text" id="renterName" placeholder="Nama Penyewa" class="input-field w-full" required>
+                </div>
+                <div class="lg:col-span-2 flex items-end">
+                    <button onclick="addBooking()" class="btn btn-primary w-full">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                          <path fill-rule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clip-rule="evenodd" />
+                        </svg>
+                        Tambahkan
+                    </button>
+                </div>
+                <div class="lg:col-span-4 text-center mt-2">
+                    <p id="selectedFieldPrice" class="text-lg font-bold text-green-400">Harga: -</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" id="pemesanan">
+            <h2 class="text-2xl font-semibold mb-6 text-white text-center">Daftar Pemesanan</h2>
+            <div class="overflow-x-auto">
+                <table class="min-w-full">
+                    <thead>
+                        <tr>
+                            <th>Lapangan</th>
+                            <th>Tanggal</th>
+                            <th>Waktu</th>
+                            <th>Penyewa</th>
+                            <th>Harga</th>
+                            <th>Status Pembayaran</th>
+                            <th>Sisa Waktu</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bookings-table-body">
+                        </tbody>
+                </table>
+                <p id="no-bookings-message" class="no-data hidden">Belum ada pemesanan yang terdaftar.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="paymentModal" class="fixed inset-0 bg-gray-900 bg-opacity-75 hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-gray-800 rounded-lg p-8 w-full max-w-md shadow-lg transform transition-all scale-100 duration-300">
+            <h3 class="text-2xl font-bold mb-6 text-white">Ubah Status Pembayaran</h3>
+            <div id="paymentBookingDetails" class="space-y-2 mb-6 text-gray-300">
+                </div>
+            <div class="space-y-4">
+                <p class="text-sm font-medium text-gray-400">Pilih Metode Pembayaran:</p>
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center">
+                        <input type="radio" id="cash" name="paymentMethod" value="Tunai" class="form-radio text-green-500">
+                        <label for="cash" class="ml-2 text-white">Tunai</label>
+                    </div>
+                    <div class="flex items-center">
+                        <input type="radio" id="transfer" name="paymentMethod" value="Transfer Bank" class="form-radio text-green-500">
+                        <label for="transfer" class="ml-2 text-white">Transfer Bank</label>
+                    </div>
+                    <div class="flex items-center">
+                        <input type="radio" id="e-wallet" name="paymentMethod" value="E-Wallet" class="form-radio text-green-500">
+                        <label for="e-wallet" class="ml-2 text-white">E-Wallet</label>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-8 flex justify-end space-x-4">
+                <button onclick="closePaymentModal()" class="btn-secondary">Batal</button>
+                <button id="savePaymentBtn" class="btn-primary">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="alertModal" class="fixed inset-0 bg-gray-900 bg-opacity-75 hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-red-900 rounded-lg p-8 w-full max-w-sm shadow-lg transform transition-all scale-100 duration-300">
+            <div class="flex justify-center mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4.75a8 8 0 1113.876 0A8 8 0 015.062 17.75z" />
+                </svg>
+            </div>
+            <p id="alertMessage" class="text-lg text-center text-white mb-6">Pesan peringatan.</p>
+            <div class="flex justify-center">
+                <button onclick="closeAlert()" class="btn btn-primary">Tutup</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
